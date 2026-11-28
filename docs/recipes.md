@@ -250,6 +250,23 @@ retry = { times = 3, delay = "1m" }
 $ miniflow serve flows/
 ```
 
+## Use a token from a password manager
+
+Fetch the token in a secret step, then pass it to the step that needs it through its environment. The token never shows in the terminal, the history or the web UI.
+
+```toml
+[[steps]]
+id = "token"
+secret = true
+run = "op read op://deploy/api/token"     # 1Password; or: vault kv get -field=token secret/deploy
+
+[[steps]]
+env = { API_TOKEN = "{{ steps.token.stdout }}" }
+run = 'curl -fsS -H "Authorization: Bearer $API_TOKEN" https://api.example.com/deploy'
+```
+
+When the token is already in the environment (`export API_TOKEN=...`, or a CI secret), list it instead: `secrets = ["API_TOKEN"]`. See [Secrets](workflow-files.md#secrets).
+
 ## Use miniflow in CI
 
 ```yaml

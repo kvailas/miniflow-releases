@@ -86,7 +86,12 @@ $ miniflow check <files>...
   4. alert
 ```
 
-`check` validates each file without running anything. It catches TOML errors, unknown keys, invalid ids, steps with no action or several, template syntax errors, references to unknown steps, dependency cycles, invalid durations and cron expressions, and scoping mistakes in nested blocks. For valid files it prints the inputs, the cron triggers, and the **stages**: groups of steps that can run at the same time. The exit code is 2 if any file is invalid, which makes `check` easy to use in CI.
+`check` validates each file without running anything. It catches TOML errors, unknown keys, invalid ids, steps with no action or several, template syntax errors, references to unknown steps, dependency cycles, invalid durations and cron expressions, and scoping mistakes in nested blocks. For valid files it prints:
+- the inputs and the [secrets](workflow-files.md#secrets);
+- the cron triggers;
+- the **stages**: groups of steps that can run at the same time.
+
+It also warns, with a line starting `!`, about a secret written into a `run` command or used in `[outputs]`. The exit code is 2 if any file is invalid, which makes `check` easy to use in CI.
 
 ## graph
 
@@ -208,7 +213,7 @@ Every run is recorded: runs from `miniflow run`, scheduled runs from `serve`, an
 | `MINIFLOW_HISTORY=DIR` | Use `DIR` (e.g. `~/.miniflow/runs` for one global history). `file://DIR` works too. |
 | `MINIFLOW_HISTORY=off` | Don't record |
 
-The flags win over the environment variable, which wins over the default. Nothing is written until the first run. The history folder contains a `.gitignore`, so it never shows up in git.
+The flags win over the environment variable, which wins over the default. Nothing is written until the first run. The history folder contains a `.gitignore`, so it never shows up in git. Only your account can read it: miniflow creates its folders and files that way, and makes an existing history folder private the next time it records a run. [Secrets](workflow-files.md#secrets) are never recorded; they show as `***`.
 
 The location is a URL-style setting so that other storage backends (a database or a document store) can be added later without changing how history is configured: a setting like `--history mongodb://host/db` would select that backend. Today the file system is the only backend.
 
@@ -236,7 +241,7 @@ Every event is a JSON object with a `type`, the run id, a sequence number (start
 
 | `type` | Fields | When |
 |---|---|---|
-| `run_started` | `workflow`, `file`, `trigger`, `inputs`, `outline` | First event of a run. `inputs` are the values actually used, defaults included. `outline` is the workflow as it was at that moment (see [Outlines](#outlines)). |
+| `run_started` | `workflow`, `file`, `trigger`, `inputs`, `outline` | First event of a run. `inputs` are the values actually used, defaults included (secret inputs as `***`). `outline` is the workflow as it was at that moment (see [Outlines](#outlines)). |
 | `step_started` | `step` | A step begins (after its dependencies finished) |
 | `output` | `step`, `stream` (`stdout`, `stderr`, `log`, `command`), `text` | A line of output, a `log` message, or a rendered command (always emitted; the terminal shows commands only with `-v`) |
 | `retry` | `step`, `attempt`, `attempts`, `error`, `delay_ms` | An attempt failed and will be retried |
@@ -250,6 +255,8 @@ Every event is a JSON object with a `type`, the run id, a sequence number (start
 `step` is `{ "id": ..., "path": ... }`. `id` is the step's id in the workflow file, which matches a node in the graph. `path` is its display label, which is unique in the run: `rollout[2]/deploy`, `route/pro/set`, `build/compile`. Outcomes are `success`, `failure`, `skipped` and `cancelled`. Run statuses are `running`, `success`, `failure`, `cancelled` and `interrupted` (the last one is only reported by history stores).
 
 **What you can rely on.** Events arrive in `seq` order, and `run_finished` is the last one. Every `step_started` is followed by exactly one `step_finished` for the same step, also when the step's work is dropped mid-way: the loser of a race, a step inside a block that timed out, or anything running at a forced stop is reported as `cancelled`, and nothing more is reported from it. A step that is skipped before it starts only has a `step_finished`.
+
+[Secrets](workflow-files.md#secrets) are masked as `***` in every event, before anything records or shows it.
 
 **Compatibility.** `run.json` has a `format` number. New event types and fields can be added without changing it, so ignore what you don't recognise. `miniflow runs <id> --events` prints a run's events.
 

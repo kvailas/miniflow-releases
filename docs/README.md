@@ -11,7 +11,7 @@ miniflow runs automation workflows described in TOML files. A workflow is a list
 
 | Page | What it covers |
 |---|---|
-| [Workflow files](workflow-files.md) | The parts of a workflow file (inputs, env, outputs, triggers) and how miniflow decides the order of steps |
+| [Workflow files](workflow-files.md) | The parts of a workflow file (inputs, env, secrets, outputs, triggers) and how miniflow decides the order of steps |
 | [Steps and actions](steps.md) | Every step option and action, and the output each action produces |
 | [Templates and expressions](templates.md) | Using inputs and step outputs in templates, typed values, filters, shell safety |
 | [Control flow](control-flow.md) | Conditions, failures, retries, polling, `for_each`, branching, parallel lanes, loops, sub-workflows |

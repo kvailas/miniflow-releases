@@ -69,13 +69,13 @@ A step inside a `for_each` block runs once per item: its card shows how many tim
 
 ## Running a workflow
 
-Fill in the inputs and press **Run workflow**. Inputs start with their default values. What you type is read the way `-i key=value` is on the command line: `3` is a number, `["a","b"]` is a list, `true` is a boolean, anything else is text. Inputs you leave untouched keep their declared defaults.
+Fill in the inputs and press **Run workflow**. Inputs start with their default values. What you type is read the way `-i key=value` is on the command line: `3` is a number, `["a","b"]` is a list, `true` is a boolean, anything else is text. Inputs you leave untouched keep their declared defaults. [Secret inputs](workflow-files.md#secrets) are password fields, and you type them each time: they're never recorded.
 
 The page moves to the run. There you can:
 
 - **Click a step** to see only its part. Its error comes first, then tiles with how long it took, its attempts, items or exit code, and when it started. Its **Output** follows, grouped by attempt when it was retried, then its **Result** (what later steps read as `steps.<id>`) as a tree you can fold and copy. For a step that contains others, the output of the steps inside it is included.
 - **Cancel** the run. This is the same graceful cancel as Ctrl-C in a terminal: running steps are asked to stop, cleanup (`always`) steps still run, and the run ends as `cancelled`. After that the button becomes **Stop now**, which stops everything immediately, cleanup included. See [Cancelling a run](control-flow.md#cancelling-a-run).
-- **Run again** with the same inputs, once it has finished.
+- **Run again** with the same inputs, once it has finished. If the workflow has secret inputs, the button reads **Run again…**. It opens the workflow's page with the other inputs filled in, so you can type the secrets again.
 - **Delete** the run from the history.
 
 A run started somewhere else (a terminal, `miniflow serve`) can be watched but not cancelled from the page: stop it where it was started.

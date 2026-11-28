@@ -17,6 +17,7 @@ A step is one `[[steps]]` table. It has exactly one **action** (or one [block](c
 | `continue_on_error` | boolean | Record a failure without stopping the workflow. |
 | `always` | boolean | Cleanup step: runs even after an earlier step failed, the run was stopped, or the run is being cancelled (and a graceful cancel doesn't interrupt it). |
 | `env` | table | Extra environment variables for this step and its nested steps. |
+| `secret` | boolean | `run` and `http` steps: everything the step outputs is a secret. Its output isn't shown, and its values show as `***` everywhere. See [Secrets](workflow-files.md#secrets). |
 
 **Durations** are written like `"500ms"`, `"2s"`, `"1.5m"`, `"1h30m"` or `"1d"`, or as a number of seconds (`timeout = 30`).
 

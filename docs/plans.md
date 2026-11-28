@@ -15,8 +15,9 @@ Everything else is in Free, including:
 
 - every other action: `run`, `http`, `log`, `set`, `sleep`, `fail`, `stop`;
 - every other block: `do`, `if`/`then`/`else`, `switch`, `when`, `parallel` and `race`;
-- every other step option: `if`, `for_each`, `concurrency`, `retry`, `timeout`, `until`, `continue_on_error`, `always`, `env`;
+- every other step option: `if`, `for_each`, `concurrency`, `retry`, `timeout`, `until`, `continue_on_error`, `always`, `secret`, `env`;
 - templates, inputs, outputs and environment variables;
+- [secrets](workflow-files.md#secrets), and a private run history;
 - the `run`, `check`, `graph`, `guide`, `runs` and `license` commands, and the run history.
 
 **Running steps at the same time in Free.** Without `needs`, steps run top to bottom. To run steps at the same time, put them in [`parallel` lanes](control-flow.md#parallel-lanes-and-races), or use `for_each` with `concurrency`.

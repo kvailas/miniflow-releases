@@ -26,6 +26,10 @@ Run `miniflow check <file>` first. It reports most problems without running anyt
 | `this workflow uses features of miniflow Pro: needs (step b)` | The workflow uses a feature that isn't in miniflow Free. Nothing ran. `miniflow check` lists them too. See [Free and Pro](plans.md) for what Free offers instead, such as `parallel` lanes in place of `needs`. |
 | ``the web UI (`miniflow ui`) needs miniflow Pro`` | `miniflow ui` and `miniflow serve` need Pro. Run `miniflow license` to see your plan. |
 | `workflow 'w' has no input 'x'` | A misspelled `-i` key, or an input the workflow doesn't declare in `[inputs]`. |
+| `the secret X isn't set` | The workflow lists `X` in `secrets`, but it isn't in miniflow's environment or the workflow's `[env]`. Set it (`export X=...`) before running. Nothing ran. |
+| `the secret X is shorter than 4 characters` / `the secret input 'x' is shorter than 4 characters` | Secrets that short can't be masked without garbling the output. Use the real secret. |
+| `inputs.x is secret, so it can't have a default` | A secret doesn't belong in a workflow file. Remove the default and pass the value with `-i`, or list an environment variable in `secrets`. |
+| `` `secret` only applies to `run` and `http` steps `` | Only the steps that bring data in can be secret. Values made from a secret are masked anyway. |
 
 ## Failures while running
 
@@ -65,6 +69,14 @@ Run `miniflow check <file>` first. It reports most problems without running anyt
 **`miniflow: cannot record run history in ...`.** The history folder isn't writable. The run itself still works. Fix the permissions, choose another folder with `--history DIR` or `MINIFLOW_HISTORY`, or turn history off with `--no-history`.
 
 **Runs don't show up in `miniflow runs`.** Each project has its own history (see [Run history](cli.md#run-history)). Run the command from the same project, or point both at the same folder with `MINIFLOW_HISTORY`.
+
+## Secrets
+
+| Symptom | Cause and fix |
+|---|---|
+| `***` where you didn't expect it | Some text there is also a secret. Everything a secret step outputs counts as a secret, so a word it printed (`Bearer`, `ok`) is masked elsewhere too. Keep secret steps small: have them print only the secret. |
+| A secret shows in the output | It wasn't marked as one, or a script changed it before printing it (masking only recognises it as written, line by line, JSON-escaped or URL-encoded). See [Secrets](workflow-files.md#secrets). |
+| `check` warns that a step puts a secret in its command | Other programs can read a running command's line. Read the secret from the environment (`$API_TOKEN`), or pass it in the step's `env`. |
 
 ## The web UI
 

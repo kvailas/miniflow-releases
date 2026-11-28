@@ -37,6 +37,7 @@ run = "./deploy.sh {{ inputs.target }}"
 | `env` | table | Environment variables. See [Environment](#environment). |
 | `outputs` | table | Values the workflow returns. See [Outputs](#outputs). |
 | `on` | table | Triggers. See [Triggers](#triggers). |
+| `secrets` | list of strings | Environment variables that hold secrets, shown as `***`. See [Secrets](#secrets). |
 | `steps` | array of tables | The steps. See [Steps](#steps). |
 
 Unknown keys are errors, both at the top level and in steps, so typos are caught before anything runs.
@@ -51,9 +52,10 @@ target = "staging"                                # default "staging"
 replicas = { default = 3, description = "pods" }  # default 3
 hosts = ["web-1", "web-2"]                        # any TOML value can be a default
 token = { required = true }                       # no default: the caller must pass it
+password = { secret = true }                      # a secret: never shown or recorded
 ```
 
-A table counts as a spec only if its keys are limited to `default`, `description` and `required`. Any other table is treated as a default value, for example `cfg = { region = "eu" }`.
+A table counts as a spec only if its keys are limited to `default`, `description`, `required` and `secret`. Any other table is treated as a default value, for example `cfg = { region = "eu" }`.
 
 Inputs are available in templates as `inputs.<name>`.
 
@@ -91,7 +93,69 @@ Every process miniflow starts inherits miniflow's own environment, plus:
 
 Templates see the combined environment as `env.<NAME>`, for example `{{ env.HOME }}`. Values must be strings, numbers or booleans.
 
-> **Secrets:** keep secrets in miniflow's own environment (`export API_TOKEN=...`) and read them in the script as `$API_TOKEN`. Don't use `{{ env.API_TOKEN }}` for them: `-v` prints rendered commands, and anything you `log` is shown.
+For tokens and passwords, see [Secrets](#secrets).
+
+## Secrets
+
+Tokens, passwords and keys shouldn't end up in the terminal, the run history or the web UI. Mark them as secrets, and miniflow replaces them with `***` everywhere it shows or keeps a run:
+- the terminal, including the commands `-v` prints;
+- the run history and `miniflow runs`;
+- the web UI;
+- the `--json` report and error messages.
+
+Your scripts and templates still get the real values.
+
+```toml
+secrets = ["API_TOKEN"]          # environment variables that hold secrets
+
+[inputs]
+password = { secret = true }     # an input that is a secret
+
+[[steps]]
+id = "token"
+secret = true                    # everything this step outputs is a secret
+run = "op read op://deploy/api/token"
+```
+
+- **`secrets`** lists environment variables that hold secrets. Each comes from miniflow's own environment (`export API_TOKEN=...`) or from the workflow's `[env]`. A run doesn't start if one of them isn't set.
+- **Secret inputs** are passed like any other input: `-i password=...`, `with` for a sub-workflow, or the form in the web UI, where they're password fields.
+  - They're never recorded: the history shows `***`, and **Run again** in the web UI asks for them again.
+  - A secret input can't have a default, because a workflow file isn't a safe place for a secret.
+- **Secret steps** fetch a secret: from a password manager, a vault, a login request. Only `run` and `http` steps can be secret.
+  - Their output isn't shown at all; the step shows `output hidden (secret step)` instead.
+  - Every text it outputs (stdout, stderr, JSON fields, a response's body and headers) is masked from then on.
+  - Later steps read it as usual, for example `{{ steps.token.stdout }}`.
+  - Keep secret steps small. Everything they output counts as a secret, so the same text is masked wherever else it appears too.
+
+A secret shorter than 4 characters stops the run before any step starts. Masking it would garble the output, and it wouldn't be a real secret anyway. In a secret step's output, texts shorter than 4 characters aren't masked elsewhere, but the step's own output still hides them.
+
+**What's masked:** each secret as written, each line of a multi-line secret (a PEM key, say), and its JSON-escaped and URL-encoded forms.
+
+**Passing secrets to commands.** Don't write a secret into a `run` command (`{{ env.API_TOKEN }}`): while the step runs, other programs on the machine can read its command line, with `ps` for example. Pass it through the environment instead. `miniflow check` warns about commands that contain a secret.
+
+```toml
+secrets = ["API_TOKEN"]
+
+[inputs]
+password = { secret = true }
+
+[[steps]]
+# A secret environment variable is already in the step's environment.
+run = 'curl -fsS -H "Authorization: Bearer $API_TOKEN" https://api.example.com/deploy'
+
+[[steps]]
+# A secret input, or a secret step's output: pass it in the step's env.
+env = { PGPASSWORD = "{{ inputs.password }}" }
+run = "psql -h db.example.com -U admin -c 'select 1'"
+```
+
+`http` steps don't start a process, so a secret can go straight into a header: `headers = { authorization = "Bearer {{ env.API_TOKEN }}" }`.
+
+**What masking can't do.** Masking is a safety net, not a guarantee.
+- A script that prints part of a secret, or changes it (base64-encodes it, say), can't be recognised. That's why a secret step's output isn't shown at all.
+- A secret written into the workflow file isn't protected. The file is shown in the web UI and recorded with each run, so keep secrets in the environment.
+
+**The run history is private.** Its folder and files can be read only by your account. An existing history folder is made private the next time a run is recorded.
 
 ## Outputs
 
