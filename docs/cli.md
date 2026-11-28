@@ -100,7 +100,7 @@ It also warns, with a line starting `!`, about a secret written into a `run` com
 $ miniflow graph <file>                      # diagram in the terminal
 $ miniflow graph <file> --format mermaid     # Mermaid source
 $ miniflow graph <file> --format html > g.html
-$ miniflow graph <file> --open               # write an HTML page to the temp dir and open it
+$ miniflow graph <file> --open               # write an HTML page to a private temp folder and open it
 $ miniflow graph <file> --format json        # the workflow's outline, for other tools
 ```
 
@@ -124,7 +124,7 @@ $ miniflow serve [paths]...      # files or directories, default "."
 
 - Directories are searched for workflow files, without descending into subdirectories. Like the [web UI](ui.md), `serve` ignores other `.toml` and `.json` files, such as `Cargo.toml`. Workflows that fail to load are skipped with a warning; workflows without a trigger are ignored. A file named on the command line is always loaded.
 - Each run uses the inputs' default values.
-- The file is **reloaded before every run**, so edits take effect without restarting `serve`. Changes to the cron schedule itself need a restart.
+- The file is **reloaded before every run**, so edits take effect without restarting `serve`. Changes to the cron schedule itself need a restart. Whoever can change a file therefore decides what `serve` runs with your account: `serve` warns at startup when a workflow file, or its folder, can be written by other users.
 - Runs of the same workflow **never overlap**: if the previous run is still going when the next one is due, the new run is skipped with a warning.
 - **Stopping `serve`** with Ctrl-C or SIGTERM (what systemd, Docker and Kubernetes send) is graceful: scheduling stops, running workflows are cancelled gracefully (their cleanup steps run), they're recorded as `cancelled`, and `serve` exits with 0 once they've finished. A second signal stops them immediately. Allow enough time for this in your service manager (`TimeoutStopSec`, `stop_grace_period`, `terminationGracePeriodSeconds`).
 - Every output line is prefixed with a timestamp, and the next run time is printed after each run.
@@ -205,7 +205,7 @@ Showing one run replays its recorded output exactly as it was printed while runn
 
 Every run is recorded: runs from `miniflow run`, scheduled runs from `serve`, and runs started from the [UI](ui.md). Each record holds the workflow, what started the run, the inputs actually used (defaults included), the status, the timing, the outputs, and every event of the run: each step starting and finishing, every output line, retries, and branch decisions.
 
-**Where.** By default, history goes to `.miniflow/runs` in the current project. The project is the nearest directory, from the current one upwards, that already has a `.miniflow` folder or is the root of a git repository. Outside any project, it's the current directory. Run `miniflow` from the same project and every command shares the same history. To change this:
+**Where.** By default, history goes to `.miniflow/runs` in the current project. The project is the nearest directory, from the current one upwards, that already has a `.miniflow` folder or is the root of a git repository. Outside any project, it's the current directory. A folder that belongs to another user never counts as the project, and miniflow refuses to keep history in a place that belongs to someone else, where its owner could read your runs. Run `miniflow` from the same project and every command shares the same history. To change this:
 
 | Setting | Effect |
 |---|---|

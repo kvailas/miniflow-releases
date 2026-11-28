@@ -87,8 +87,12 @@ Stopping `miniflow ui` with Ctrl-C works like stopping `serve`: runs in progress
 The UI can run commands on your machine, so it's careful about who can use it:
 
 - It listens on `127.0.0.1`, which only programs on your machine can reach, and it only answers requests addressed to `localhost` or a loopback address.
-- Every start creates a new **access token**. It's in the link that `miniflow ui` prints. Opening the link stores it in a cookie for that port, which other websites can't use, and the page removes it from the address bar. Without the token, every request is refused: open the printed link again.
-- Only workflow files inside the paths the UI was started with (or added on the page) can be read or run.
+- Every start creates a new **access token**. It's in the link that `miniflow ui` prints, after the `#`: the part of an address that a browser keeps to itself and sends to no server.
+  - The page stores the token where only pages from that address and port can read it, and removes it from the address bar. It isn't kept in a cookie, because a browser sends a cookie to every port of a host: any other local server you open would receive it.
+  - Without the token, the page says it isn't connected, and every request for your workflows or runs is refused. Open the printed link again.
+  - The link stops working when `miniflow ui` stops. Until then it also works in another browser, so treat it like a password.
+- `miniflow ui` opens your browser without putting the link on a command line, where other users of the machine could read it.
+- Only workflow files inside the paths the UI was started with (or added on the page) can be read or run. Paths added on the page must be folders or ordinary `.toml` and `.json` files of at most 1 MB.
 
 `--host 0.0.0.0` makes the UI reachable from other machines, for example when miniflow runs in a container or on a remote development machine. Anyone who can reach the port *and* has the link can then run commands as you, and the connection isn't encrypted. Prefer an SSH tunnel: `ssh -L 4800:127.0.0.1:4800 host`, then open the link on your own machine.
 

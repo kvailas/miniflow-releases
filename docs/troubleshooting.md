@@ -41,6 +41,9 @@ Run `miniflow check <file>` first. It reports most problems without running anyt
 | `undefined value` | A template used something that doesn't exist, often a misspelled input or a JSON field the response doesn't have. For optional data use `{{ x.field \| default('...') }}`, or check `x.field is defined`. |
 | `shquote: the value is undefined` | The value passed to `shquote` doesn't exist (a misspelled name, a field an API didn't return). It's an error because an empty word could change what the command means: `rm -rf ''/cache` is `rm -rf /cache`. Give it a default: `{{ x \| default('...') \| shquote }}`. |
 | `exit code N` | The command exited with a non-zero code. Its output is above the error line. With `-q`, the last 10 lines of stderr are added to the error. |
+| `the redirect to https://... wasn't followed` | The server redirected the request to another site, and the request has headers or a body that would be sent there too. If that site may have them, add `redirects = "follow"` to the step's `http` table. See [Redirects](steps.md#redirects). |
+| `nothing received for 10m00s` | The server accepted the request and then sent nothing. If it really needs longer, give the step a `timeout`: then only that limit applies. |
+| `its output (stdout or stderr) is larger than 64 MB` / `the answer to GET ... is larger than 64 MB` | A step's output is kept in memory. Write large data to a file and pass the file's name on, or raise the limit with `MINIFLOW_MAX_OUTPUT_MB`. |
 | `HTTP 404 from GET https://...` | The server answered with status 400 or above. Add `continue_on_error = true` to handle error responses yourself (`steps.x.status`, `steps.x.body`). |
 | `` `until` condition not met `` | The last attempt's result didn't satisfy `until`. Increase `retry.times` or `retry.delay`, or print the result with a `log` step to see what came back. |
 | `until: ...` | The `until` expression errored, often because `output.json` is missing while the service isn't ready yet. These attempts are retried too. |
@@ -87,7 +90,8 @@ Run `miniflow check <file>` first. It reports most problems without running anyt
 
 | Message or symptom | Cause and fix |
 |---|---|
-| `Open the link printed by miniflow ui` (in the browser) | The page has no valid access token: `miniflow ui` was restarted (every start creates a new token), or the address was typed by hand. Open the link from the terminal. |
+| `This page is no longer connected to miniflow` (in the browser), or `Open the link printed by miniflow ui` (from a script) | There's no valid access token: `miniflow ui` was restarted (every start creates a new token), the address was typed by hand, or the page was opened as `localhost` when the link says `127.0.0.1` (browsers keep the two apart). Open the link from the terminal. |
+| The link opens in an editor instead of the browser (Linux) | `miniflow ui` opens a small private page that leads to the link, and your system opens `.html` files with an editor. Copy the link from the terminal into your browser, or start with `--no-open`. |
 | `This miniflow UI only answers requests made to localhost` | The UI was reached through another name or address. Use the printed link. To use the UI from another machine, see [Access](ui.md#access). |
 | `cannot listen on 127.0.0.1:4800: ...` | The port can't be used. Without `--port`, the next free port is chosen automatically, so this usually means `--port` names a port that's taken, or the environment doesn't allow listening on local ports (some sandboxes). |
 | A workflow isn't listed | The UI lists `.toml` and `.json` files that have a `steps` list, in the paths it was started with. Hidden folders, `target` and `node_modules` are skipped, and so are files larger than 1 MB. Pass the file or folder to `miniflow ui`, or add it on the Workflows page. |

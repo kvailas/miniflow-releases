@@ -118,6 +118,7 @@ http = { url = "https://api.example.com/items", method = "POST", headers = { aut
 | `headers` | Table of header values (templates) |
 | `json` | Request body as a JSON value (templates inside keep their types). Sets `content-type: application/json` unless you set it yourself. |
 | `body` | Raw request body (a template). Ignored when `json` is set. |
+| `redirects` | What to do when the server redirects: `"auto"` (default), `"follow"` or `"none"`. See [Redirects](#redirects). |
 
 **Output**
 
@@ -129,7 +130,21 @@ http = { url = "https://api.example.com/items", method = "POST", headers = { aut
 | `json` | Response body parsed as JSON, when it's a JSON object or array |
 | `headers` | Response headers (lower-case names) |
 
-The step **fails** on status 400 or above, and on connection errors. Redirects are followed. Connecting times out after 30 seconds; use `timeout` to limit the whole request. To inspect error responses instead of failing, add `continue_on_error = true` and check `steps.<id>.status`.
+The step **fails** on status 400 or above, and on connection errors. To inspect error responses instead of failing, add `continue_on_error = true` and check `steps.<id>.status`.
+
+**Time limits.** Connecting times out after 30 seconds. After that, a step without a `timeout` fails when nothing arrives for 10 minutes. With a `timeout`, only the `timeout` counts: it limits the whole request.
+
+**Size limit.** A response larger than 64 MB fails the step, and so does a `run` step that puts out more than that on stdout or stderr: everything a step outputs is kept in memory for the steps after it. Write large data to a file instead (`curl -o`, a redirect in the script) and pass the file's name on. `MINIFLOW_MAX_OUTPUT_MB` changes the limit.
+
+#### Redirects
+
+By default (`redirects = "auto"`), redirects are followed, up to 10 in a row, with one exception that protects your credentials. When the request has a body, or a header other than the plain ones (`accept`, `content-type`, `user-agent` and the like), a redirect to **another site** isn't followed: the step fails and names the site. Otherwise an API key in a header, or the data you post, would be sent to a server you didn't choose.
+
+- "Another site" means another host or port. `http` to `https` on the same host counts as the same site.
+- `redirects = "follow"` follows every redirect and sends the headers and the body along. Use it when you know where the redirect leads, for example a download that an API hands over to its storage service.
+- `redirects = "none"` follows none: the step succeeds with the redirect itself (`status` 301, 302, 307..., and `headers.location`).
+
+miniflow never sends a `Referer` header, so the address of one request (and a token in its query) isn't passed on to the next site.
 
 Long tables are easier to read written out in full:
 
