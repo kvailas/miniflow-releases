@@ -1,0 +1,20 @@
+name = "hello"
+description = "The basics: inputs, shell steps, templates and JSON outputs"
+
+[inputs]
+who = "world"
+
+[[steps]]
+id = "greet"
+run = "echo Hello, {{ inputs.who }}!"
+
+[[steps]]
+id = "facts"
+# stdout that is a JSON object/array is parsed into `steps.facts.json`
+run = '''printf '{"kernel": "%s", "cpus": %s}' "$(uname -s)" "$(getconf _NPROCESSORS_ONLN)"'''
+
+[[steps]]
+log = "{{ steps.greet.stdout }} You're on {{ steps.facts.json.kernel }} with {{ steps.facts.json.cpus }} CPUs."
+
+[outputs]
+cpus = "{{ steps.facts.json.cpus }}"

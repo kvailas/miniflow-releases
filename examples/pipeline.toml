@@ -1,0 +1,28 @@
+name = "pipeline"
+description = "Fan-out / fan-in: lint and test run in parallel after build"
+
+[[steps]]
+id = "build"
+run = "echo compiling...; sleep 1; echo built v1.2.3"
+
+[[steps]]
+id = "lint"
+needs = ["build"]
+run = "sleep 1; echo lint ok"
+
+[[steps]]
+id = "test"
+needs = ["build"]
+run = "sleep 1.5; echo 42 tests passed"
+
+[[steps]]
+id = "report"
+needs = ["lint", "test"]
+log = "{{ steps.build.stdout | lines | last }}, {{ steps.test.stdout }}"
+
+# `always` steps run even after a failure: good for cleanup and alerts.
+[[steps]]
+id = "alert"
+always = true
+if = "steps.report.outcome != 'success'"
+log = "pipeline failed, paging someone"

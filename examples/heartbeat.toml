@@ -1,0 +1,8 @@
+name = "heartbeat"
+description = "Scheduled workflow: `miniflow serve examples/` runs it every minute"
+
+[on]
+cron = "* * * * *"
+
+[[steps]]
+run = "date '+alive at %H:%M:%S'"

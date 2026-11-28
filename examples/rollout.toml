@@ -1,0 +1,46 @@
+name = "rollout"
+description = "do blocks: a multi-step sequence per host, a polling loop, and an early stop"
+
+[inputs]
+hosts = ["web-1", "web-2", "web-3", "web-4"]
+skip = false
+
+[env]
+PROBE = "{{ env.TMPDIR | default('/tmp') }}/miniflow-probe"
+
+# stop: end the run early (successfully)
+[[steps]]
+id = "gate"
+if = "inputs.skip"
+stop = "rollout skipped by request"
+
+# for_each over a do block: drain → deploy → record, two hosts at a time
+[[steps]]
+id = "rollout"
+for_each = "{{ inputs.hosts }}"
+concurrency = 2
+  [[steps.do]]
+  id = "drain"
+  run = "sleep 0.3; echo drained {{ item }}"
+  [[steps.do]]
+  id = "deploy"
+  run = "sleep 0.3; echo deployed {{ item }}"
+  [[steps.do]]
+  set = { host = "{{ item }}", status = "ok" }
+
+[[steps]]
+run = 'rm -f "$PROBE"'
+
+# retry + until on a do block: a loop over several steps
+[[steps]]
+id = "warmup"
+retry = { times = 10, delay = "200ms" }
+until = "output.ready"
+  [[steps.do]]
+  id = "probe"
+  run = 'n=$(cat "$PROBE" 2>/dev/null || echo 0); echo $((n+1)) | tee "$PROBE"'
+  [[steps.do]]
+  set = { ready = "{{ steps.probe.stdout | int >= 3 }}" }
+
+[[steps]]
+log = "{{ steps.rollout.results | map(attribute='host') | join(', ') }} are live (warm after {{ steps.warmup.attempts }} probes)"

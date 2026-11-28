@@ -1,0 +1,22 @@
+name = "poll"
+description = "Kick off a slow background job, then poll until it reports done"
+
+[env]
+STATUS = "{{ env.TMPDIR | default('/tmp') }}/miniflow-poll.json"
+
+[[steps]]
+id = "start"
+run = '''
+rm -f "$STATUS"
+(sleep 2; echo '{"state": "done", "result": 42}' > "$STATUS") >/dev/null 2>&1 &
+'''
+
+[[steps]]
+id = "wait"
+run = '''cat "$STATUS" 2>/dev/null || echo '{"state": "pending"}' '''
+retry = { times = 20, delay = "500ms" }
+until = "output.json.state == 'done'"
+timeout = "5s"
+
+[[steps]]
+log = "job finished with result {{ steps.wait.json.result }}"

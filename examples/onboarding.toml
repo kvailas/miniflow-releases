@@ -1,0 +1,61 @@
+name = "onboarding"
+description = "Branching: if/else, switch, when, parallel lanes and a race"
+
+[inputs]
+email = "ada@example.com"
+plan = "pro"
+score = 72
+
+# if / else
+[[steps]]
+id = "validate"
+if = "'@' in inputs.email"
+  [[steps.then]]
+  log = "email looks valid"
+  [[steps.else]]
+  fail = "invalid email: {{ inputs.email }}"
+
+# switch: pick a block by value
+[[steps]]
+id = "plan"
+switch = "inputs.plan"
+  [[steps.case.pro]]
+  id = "provision"
+  run = "sleep 0.3; echo dedicated-db"
+  [[steps.case.pro]]
+  set = { seats = 25, db = "{{ steps.provision.stdout }}" }
+  [[steps.case.team]]
+  set = { seats = 10, db = "shared" }
+  [[steps.default]]
+  set = { seats = 1, db = "shared" }
+
+# when: the first true condition wins
+[[steps]]
+id = "lead"
+when = { hot = "inputs.score >= 80", warm = "inputs.score >= 50" }
+  [[steps.case.hot]]
+  set = { owner = "sales" }
+  [[steps.case.warm]]
+  set = { owner = "nurture" }
+  [[steps.default]]
+  set = { owner = "nobody" }
+
+# parallel: one input, several outputs at the same time
+[[steps]]
+id = "notify"
+  [[steps.parallel.welcome]]
+  run = "sleep 0.5; echo welcome mail sent to {{ inputs.email }}"
+  [[steps.parallel.crm]]
+  run = "sleep 0.5; echo crm record created, owner {{ steps.lead.owner }}"
+
+# race: the first lane to finish wins, the others are cancelled
+[[steps]]
+id = "assets"
+race = true
+  [[steps.parallel.mirror_eu]]
+  run = "sleep 0.8; echo eu"
+  [[steps.parallel.mirror_us]]
+  run = "sleep 0.2; echo us"
+
+[[steps]]
+log = "{{ steps.plan.branch }} plan: {{ steps.plan.seats }} seats on {{ steps.plan.db }}; lead goes to {{ steps.lead.owner }}; assets from {{ steps.assets.winner }}"

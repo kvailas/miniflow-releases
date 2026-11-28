@@ -1,0 +1,127 @@
+name = "demo"
+description = "A tour of the step types in miniflow Free, with short sleeps so you can watch each step run"
+
+[inputs]
+version = "1.4.0"
+target = { default = "staging", description = "staging or prod" }
+regions = { default = ["eu", "us", "ap"], description = "where to deploy" }
+risk = { default = 35, description = "0-100: picks the rollout strategy" }
+
+[env]
+APP = "demo-app"
+
+[outputs]
+artifact = "{{ steps.package.stdout }}"
+strategy = "{{ steps.strategy.branch }}"
+mirror = "{{ steps.download.winner }}"
+
+# --- prepare ---------------------------------------------------------------------------------
+
+[[steps]]
+id = "start"
+log = "releasing {{ env.APP }} {{ inputs.version }} to {{ inputs.target }}"
+
+# if / else
+[[steps]]
+id = "check_target"
+if = "inputs.target in ['staging', 'prod']"
+  [[steps.then]]
+  log = "target {{ inputs.target }} is valid"
+  [[steps.else]]
+  fail = "unknown target: {{ inputs.target }}"
+
+# parallel: four lanes at once
+[[steps]]
+id = "checks"
+  [[steps.parallel.lint]]
+  run = "sleep 0.6; echo lint ok"
+  [[steps.parallel.test]]
+  run = "sleep 0.9; echo '{\"passed\": 128, \"failed\": 0}'"
+  [[steps.parallel.audit]]
+  run = "sleep 0.4; echo 'no known vulnerabilities'"
+  [[steps.parallel.changelog]]
+  run = "sleep 0.5; printf 'fix: faster startup\\nfeat: dark mode\\n'"
+
+[[steps]]
+id = "package"
+run = "sleep 0.5; echo app-{{ inputs.version }}-{{ inputs.target }}.tar.gz"
+
+# set: shape data for later steps
+[[steps]]
+id = "notes"
+set = { lines = "{{ steps.checks.changelog.stdout | lines }}", tests = "{{ steps.checks.test.json.passed }}" }
+
+# --- choose and ship -------------------------------------------------------------------------
+
+# when: the first true condition wins
+[[steps]]
+id = "strategy"
+when = { careful = "inputs.risk >= 70", canary = "inputs.risk >= 30" }
+  [[steps.case.careful]]
+  set = { batch = 1, pause = "1s" }
+  [[steps.case.canary]]
+  set = { batch = 2, pause = "300ms" }
+  [[steps.default]]
+  set = { batch = 3, pause = "0s" }
+
+# race: download from whichever mirror answers first
+[[steps]]
+id = "download"
+race = true
+  [[steps.parallel.mirror_eu]]
+  run = "sleep 0.9; echo eu"
+  [[steps.parallel.mirror_us]]
+  run = "sleep 0.3; echo us"
+
+# for_each + do: a group of steps per region, two regions at a time
+[[steps]]
+id = "deploy"
+for_each = "{{ inputs.regions }}"
+concurrency = 2
+  [[steps.do]]
+  id = "drain"
+  run = "sleep 0.4; echo drained {{ item }}"
+  [[steps.do]]
+  id = "install"
+  run = "sleep 0.5; echo installed {{ steps.package.stdout }} in {{ item }}"
+  timeout = "10s"
+  [[steps.do]]
+  sleep = "{{ steps.strategy.pause }}"
+
+# retry + until: poll until the service reports healthy (third try)
+[[steps]]
+id = "health"
+run = "n=$(cat .demo-probe 2>/dev/null || echo 0); n=$((n+1)); echo $n > .demo-probe; echo \"{\\\"ready\\\": $([ $n -ge 3 ] && echo true || echo false)}\""
+retry = { times = 5, delay = "400ms" }
+until = "output.json.ready"
+
+# switch: different follow-up per target
+[[steps]]
+id = "announce"
+switch = "inputs.target"
+  [[steps.case.prod]]
+  log = "📣 {{ inputs.version }} is live for everyone"
+  [[steps.case.staging]]
+  log = "{{ inputs.version }} is on staging, ready for QA"
+
+# a step that fails without stopping the run
+[[steps]]
+id = "metrics"
+run = "sleep 0.3; echo 'metrics endpoint unreachable' >&2; exit 7"
+continue_on_error = true
+
+# stop: end early on purpose (skipped here, because risk is low)
+[[steps]]
+id = "halt"
+if = "inputs.risk >= 90"
+stop = "risk too high for an automatic release"
+
+[[steps]]
+id = "summary"
+log = "{{ steps.notes.lines | length }} changes, {{ steps.notes.tests }} tests, {{ inputs.regions | length }} regions via {{ steps.download.winner }}, strategy {{ steps.strategy.branch }}, metrics: {{ steps.metrics.outcome }}"
+
+# always: cleanup runs even if something failed or the run was cancelled
+[[steps]]
+id = "cleanup"
+always = true
+run = "sleep 0.2; rm -f .demo-probe; echo 'cleaned up (failed={{ run.failed }}, cancelled={{ run.cancelled }})'"

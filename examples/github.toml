@@ -1,0 +1,17 @@
+name = "github"
+description = "Call a JSON API with retries and summarise the response"
+
+[inputs]
+repo = "rust-lang/rust"
+
+[[steps]]
+id = "repo"
+http = { url = "https://api.github.com/repos/{{ inputs.repo }}", headers = { accept = "application/vnd.github+json" } }
+retry = { times = 3, delay = "1s", backoff = 2 }
+timeout = "10s"
+
+[[steps]]
+log = "{{ steps.repo.json.full_name }}: {{ steps.repo.json.stargazers_count }} stars, {{ steps.repo.json.open_issues_count }} open issues"
+
+[outputs]
+stars = "{{ steps.repo.json.stargazers_count }}"

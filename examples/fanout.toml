@@ -1,0 +1,17 @@
+name = "fanout"
+description = "for_each: run one step per item, two at a time"
+
+[inputs]
+words = ["alpha", "beta", "gamma", "delta"]
+
+[[steps]]
+id = "work"
+for_each = "{{ inputs.words }}"
+concurrency = 2
+run = "sleep 0.5; echo {{ item | upper }} has {{ item | length }} letters"
+
+[[steps]]
+log = '''
+{% for r in steps.work.results -%}
+{{ loop.index }}. {{ r.stdout }}
+{% endfor %}'''

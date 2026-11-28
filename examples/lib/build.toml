@@ -1,0 +1,12 @@
+name = "build"
+
+[inputs]
+target = { required = true }
+tag = { required = true }
+
+[[steps]]
+id = "compile"
+run = "sleep 0.5; echo app-{{ inputs.tag }}-{{ inputs.target }}.tar.gz"
+
+[outputs]
+artifact = "{{ steps.compile.stdout }}"

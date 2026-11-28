@@ -1,0 +1,28 @@
+name = "release"
+description = "Sub-workflows + for_each: build every target in parallel, publish unless dry-run"
+
+[inputs]
+version = "1.2.3"
+dry_run = true
+
+[[steps]]
+id = "meta"
+set = { tag = "v{{ inputs.version }}", targets = ["linux", "macos", "windows"] }
+
+[[steps]]
+id = "build"
+for_each = "{{ steps.meta.targets }}"
+concurrency = 3
+workflow = "lib/build.toml"
+with = { target = "{{ item }}", tag = "{{ steps.meta.tag }}" }
+
+[[steps]]
+id = "publish"
+if = "not inputs.dry_run"
+run = "echo publishing {{ steps.build.results | map(attribute='artifact') | join(' ') }}"
+
+[[steps]]
+log = "artifacts: {{ steps.build.results | map(attribute='artifact') | join(', ') }}"
+
+[outputs]
+tag = "{{ steps.meta.tag }}"
