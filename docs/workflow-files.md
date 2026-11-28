@@ -118,18 +118,32 @@ run = "op read op://deploy/api/token"
 ```
 
 - **`secrets`** lists environment variables that hold secrets. Each comes from miniflow's own environment (`export API_TOKEN=...`) or from the workflow's `[env]`. A run doesn't start if one of them isn't set.
-- **Secret inputs** are passed like any other input: `-i password=...`, `with` for a sub-workflow, or the form in the web UI, where they're password fields.
+- **Secret inputs** are asked for when you run the workflow:
+  - In a terminal, `miniflow run` asks for each secret input you didn't pass, and doesn't show what you type.
+  - In the web UI, they're password fields.
+  - A sub-workflow gets them through `with`.
+  - `-i password=...` works too, but other programs on the machine can read a command line while it runs, and your shell keeps it in its history. In scripts and CI, list an environment variable in `secrets` instead.
   - They're never recorded: the history shows `***`, and **Run again** in the web UI asks for them again.
   - A secret input can't have a default, because a workflow file isn't a safe place for a secret.
+  - A secret input is always text: `-i pin=975310` is the text `975310`, not a number. In a list or a table, every value is a secret.
 - **Secret steps** fetch a secret: from a password manager, a vault, a login request. Only `run` and `http` steps can be secret.
-  - Their output isn't shown at all; the step shows `output hidden (secret step)` instead.
-  - Every text it outputs (stdout, stderr, JSON fields, a response's body and headers) is masked from then on.
+  - Their output isn't shown at all; the step shows `output hidden (secret step)` instead. Its result shows only the exit code or the HTTP status.
+  - Every text and number it outputs (stdout, stderr, JSON fields, a response's body and headers) is masked from then on.
   - Later steps read it as usual, for example `{{ steps.token.stdout }}`.
-  - Keep secret steps small. Everything they output counts as a secret, so the same text is masked wherever else it appears too.
+  - Keep secret steps small. Everything they output counts as a secret, so the same text is masked wherever else it appears too. A secret step that outputs more than 1000 values (texts, numbers, lines) fails.
+  - A block that ends in a secret step (a `do` block, a branch, a lane) hides its result the same way, because a block's result is its last step's.
 
-A secret shorter than 4 characters stops the run before any step starts. Masking it would garble the output, and it wouldn't be a real secret anyway. In a secret step's output, texts shorter than 4 characters aren't masked elsewhere, but the step's own output still hides them.
+A secret shorter than 4 characters stops the run before any step starts. Masking it would garble the output, and it wouldn't be a real secret anyway. In a secret step's output, values shorter than 4 characters aren't masked elsewhere, but the step's own output still hides them.
 
-**What's masked:** each secret as written, each line of a multi-line secret (a PEM key, say), and its JSON-escaped and URL-encoded forms.
+**What's masked:**
+- each secret as written, whether it's text or a number;
+- each line of a multi-line secret (a PEM key, say);
+- the secret as miniflow's filters write it: `urlencode`, `tojson`, `shquote` and `e`;
+- the secret as JSON and URLs usually encode it elsewhere (`%2F` or `/`, `+` or `%20` for a space, `%2f` in lower case).
+
+Only what a run shows is masked: output, errors, inputs, results and the commands quoted from the file. The names of steps, inputs and outputs are never changed.
+
+A license key in the `MINIFLOW_LICENSE` environment variable is masked the same way, without being listed.
 
 **Passing secrets to commands.** Don't write a secret into a `run` command (`{{ env.API_TOKEN }}`): while the step runs, other programs on the machine can read its command line, with `ps` for example. Pass it through the environment instead. `miniflow check` warns about commands that contain a secret.
 

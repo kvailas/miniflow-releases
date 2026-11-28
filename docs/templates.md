@@ -96,7 +96,7 @@ miniflow adds two filters:
 | Filter | Description |
 |---|---|
 | `fromjson` | Parse a JSON string: `{{ (steps.x.stdout \| fromjson).items }}` |
-| `shquote` | Quote a value as a single shell word: `{{ inputs.file \| shquote }}` → `'my file.txt'` |
+| `shquote` | Quote a value as a single shell word: `{{ inputs.file \| shquote }}` → `'my file.txt'`. A value that doesn't exist is an error, not an empty word. The quoting is for POSIX shells (`sh`, `bash`, `zsh`): with another `shell`, pass values through `env` instead. |
 
 Useful tests: `is defined`, `is none`, `is number`, `is string`, `in` (`'@' in inputs.email`).
 

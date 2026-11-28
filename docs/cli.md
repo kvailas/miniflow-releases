@@ -33,6 +33,7 @@ $ miniflow run <file> [-i key=value]... [--json]
 | Option | Effect |
 |---|---|
 | `-i`, `--input KEY=VALUE` | Set an input; repeat for more. Values are parsed as JSON when that doesn't change how they're written: `-i n=3` (number), `-i tags='["a","b"]'` (list), `-i v=1.10` (string). |
+| (no `-i` for a [secret input](workflow-files.md#secrets)) | In a terminal, `run` asks for it and doesn't show what you type. Ctrl-C at the question stops before anything runs (exit code 130). |
 | `--json` | Print the [run report](#the-run-report) as JSON on stdout when the run ends. |
 
 ### Exit codes

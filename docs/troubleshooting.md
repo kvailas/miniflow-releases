@@ -30,12 +30,16 @@ Run `miniflow check <file>` first. It reports most problems without running anyt
 | `the secret X is shorter than 4 characters` / `the secret input 'x' is shorter than 4 characters` | Secrets that short can't be masked without garbling the output. Use the real secret. |
 | `inputs.x is secret, so it can't have a default` | A secret doesn't belong in a workflow file. Remove the default and pass the value with `-i`, or list an environment variable in `secrets`. |
 | `` `secret` only applies to `run` and `http` steps `` | Only the steps that bring data in can be secret. Values made from a secret are masked anyway. |
+| `missing required input 'x', a secret` | Run `miniflow run` in a terminal and it asks for the secret without showing it. In scripts, list an environment variable in `secrets` instead, or pass `-i x=...` where a visible command line is acceptable. |
+| `the secret input 'x' is empty` / `a part of the secret input 'x' is shorter than 4 characters` | Every value in a secret input must be at least 4 characters. Keep what isn't secret (a user name, a port) in a separate input. |
+| `duration '...' is longer than a year` | A `sleep`, `timeout` or `retry.delay` is too long to wait for. If the value comes from a template, check what it rendered to. |
 
 ## Failures while running
 
 | Message | Cause and fix |
 |---|---|
 | `undefined value` | A template used something that doesn't exist, often a misspelled input or a JSON field the response doesn't have. For optional data use `{{ x.field \| default('...') }}`, or check `x.field is defined`. |
+| `shquote: the value is undefined` | The value passed to `shquote` doesn't exist (a misspelled name, a field an API didn't return). It's an error because an empty word could change what the command means: `rm -rf ''/cache` is `rm -rf /cache`. Give it a default: `{{ x \| default('...') \| shquote }}`. |
 | `exit code N` | The command exited with a non-zero code. Its output is above the error line. With `-q`, the last 10 lines of stderr are added to the error. |
 | `HTTP 404 from GET https://...` | The server answered with status 400 or above. Add `continue_on_error = true` to handle error responses yourself (`steps.x.status`, `steps.x.body`). |
 | `` `until` condition not met `` | The last attempt's result didn't satisfy `until`. Increase `retry.times` or `retry.delay`, or print the result with a `log` step to see what came back. |
@@ -76,6 +80,7 @@ Run `miniflow check <file>` first. It reports most problems without running anyt
 |---|---|
 | `***` where you didn't expect it | Some text there is also a secret. Everything a secret step outputs counts as a secret, so a word it printed (`Bearer`, `ok`) is masked elsewhere too. Keep secret steps small: have them print only the secret. |
 | A secret shows in the output | It wasn't marked as one, or a script changed it before printing it (masking only recognises it as written, line by line, JSON-escaped or URL-encoded). See [Secrets](workflow-files.md#secrets). |
+| `this secret step put out more than 1000 values, too many to hide` | A secret step should print the secret and little else. Fetch only the field you need (`op read`, `vault kv get -field=...`, `jq -r .token`), or split the work: one secret step for the secret, another step for the rest. |
 | `check` warns that a step puts a secret in its command | Other programs can read a running command's line. Read the secret from the environment (`$API_TOKEN`), or pass it in the step's `env`. |
 
 ## The web UI

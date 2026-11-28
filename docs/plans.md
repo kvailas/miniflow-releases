@@ -64,7 +64,7 @@ license: trial for ada@example.com, ends 2026-12-27 (30 days left)
 from: ~/.config/miniflow/license
 ```
 
-**In CI and containers**, put the key in the `MINIFLOW_LICENSE` environment variable instead, for example from your CI's secrets. It wins over the saved file.
+**In CI and containers**, put the key in the `MINIFLOW_LICENSE` environment variable instead, for example from your CI's secrets. It wins over the saved file. The steps of a workflow inherit the variable, so that `miniflow` works inside a step too; if a step prints it, the terminal and the run history show `***`.
 
 **Before a trial ends**, miniflow warns you 7 days, 3 days and 1 day before, and once more when it has ended. Each warning is shown once, on the first command you run that day, and lists what stops working:
 
